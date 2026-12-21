@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2e9">
+  <title>Wichteln</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f2e9; --ink: #263e36; --red: #ac3736; --gold: #d5aa60; --cell-height: 112px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); font-family: 'Trebuchet MS', Arial, sans-serif; }
+    button { font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+    button:focus-visible { outline: 3px solid #315b49; outline-offset: 8px; }
+    body.is-locked { overflow: hidden; }
+    .access-dialog { width: min(400px, calc(100% - 32px)); max-height: calc(100svh - 32px); padding: 30px 26px 24px; border: 1px solid #c4b187; border-radius: 22px; background: var(--paper); color: var(--ink); box-shadow: 0 18px 70px #263e3633; }
+    .access-dialog::backdrop { background: #f6f2e9c9; backdrop-filter: blur(7px); }
+    .access-title { margin: 0 0 26px; font-size: clamp(23px, 5vw, 29px); text-align: center; }
+    .access-form { display: grid; gap: 10px; }
+    .access-form label { font-size: 13px; }
+    .access-form input { width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid #b9af98; border-radius: 10px; background: #fffdf5; color: var(--ink); font: inherit; font-size: 16px; }
+    .access-form input:focus { outline: 2px solid #54745c; outline-offset: 2px; }
+    .access-form input[aria-invalid="true"] { border-color: var(--red); }
+    .access-error { min-height: 34px; margin: 0; color: var(--red); font-size: 12px; line-height: 1.4; }
+    .access-submit { min-height: 48px; padding: 12px 16px; border: 1px solid #872e2e; border-radius: 12px; background: var(--red); color: #fff8e8; font-weight: bold; cursor: pointer; }
+    .access-submit:hover { background: #922d2d; }
+    .page { min-height: 100vh; min-height: 100svh; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 24px; }
+    .page::before { content: ''; position: absolute; inset: 12px; border: 1px solid #b8b09a55; pointer-events: none; z-index: -1; }
+    #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+    .page-title { position: absolute; top: 38px; left: 50%; transform: translateX(-50%); margin: 0; font-size: clamp(24px, 3vw, 36px); text-align: center; white-space: nowrap; }
+    .snow-control, .music-control, .mute-control { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 10px 14px; border: 1px solid #c4b187; border-radius: 24px; background: #fff8e8ed; color: var(--ink); box-shadow: 0 3px 10px #5744350c; cursor: pointer; font-size: 12px; }
+    .snow-control { position: absolute; top: 28px; right: 28px; z-index: 6; }
+    .music-controls { position: absolute; top: 28px; left: 28px; z-index: 6; display: flex; gap: 8px; }
+    .mute-control { width: 44px; padding: 10px; justify-content: center; }
+    .mute-control[aria-pressed="true"] { border-color: var(--red); background: #f9e7dc; }
+    .mute-control[aria-pressed="true"] .sound-waves, .mute-control[aria-pressed="false"] .mute-cross { display: none; }
+    .snow-control:hover, .music-control:hover, .mute-control:hover { background: #fffdf5; border-color: var(--red); }
+    .snow-control svg, .music-control svg, .mute-control svg { width: 19px; height: 19px; color: #54745c; }
+    .snow-level { color: var(--red); font-weight: bold; }
+    .snow-meter { display: flex; align-items: end; gap: 3px; height: 14px; }
+    .snow-meter i { width: 3px; height: 6px; border-radius: 2px; background: #d8cfb8; }
+    .snow-meter i:nth-child(2) { height: 10px; }
+    .snow-meter i:nth-child(3) { height: 14px; }
+    .snow-meter i.active { background: var(--red); }
+    main { width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; text-align: center; }
+    .machine-scene { width: min(590px, calc(100% - 52px)); position: relative; margin: 0 35px 0 0; }
+    .machine { position: relative; padding: 64px 25px 20px; border: 2px solid #872e2e; border-radius: 25px 25px 20px 20px; background: #b6403d; box-shadow: inset 0 2px 0 #e78570, inset 0 -8px 0 #922d2d, 0 8px 0 #6e302d, 0 13px 0 #d6c7aa, 0 24px 30px -12px #51402c35; }
+    .machine::before, .machine::after { content: '✦'; position: absolute; top: 27px; color: #efc580; font-size: 20px; }
+    .machine::before { left: 25px; } .machine::after { right: 25px; }
+    .reel-frame { background: #e4bc76; border: 1px solid #f8d99d; padding: 8px; border-radius: 12px; box-shadow: 0 3px 0 #7d2828, inset 0 0 0 3px #bf955e; position: relative; }
+    .reels { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; background: #584638; border: 3px solid #574435; border-radius: 6px; overflow: hidden; }
+    .reel { position: relative; height: var(--cell-height); background: #fff8e8; overflow: hidden; }
+    .reel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#8b70432b, transparent 30%, transparent 68%, #8b704338); box-shadow: inset 0 1px 7px #58443522; pointer-events: none; }
+    .reel::before { content: ''; position: absolute; top: 50%; left: 0; width: 100%; height: 1px; background: #b59c6c24; z-index: 1; }
+    .reel-track { will-change: transform; }
+    .letter { display: flex; align-items: center; justify-content: center; height: var(--cell-height); font-family: Georgia, 'Times New Roman', serif; font-size: clamp(34px, 5.1vw, 63px); color: #2d4338; }
+    .letter.initial { color: #b4a284; font-size: 37px; }
+    .machine-bottom { display: flex; align-items: center; justify-content: space-between; margin: 19px 3px 0; color: #f4d6ac; }
+    .lights { display: flex; gap: 7px; }
+    .light { width: 6px; height: 6px; background: #7c2c2a; border-radius: 50%; box-shadow: 0 1px 0 #dc7460; transition: background .2s, box-shadow .2s; }
+    .light.on { background: #ffe0a0; box-shadow: 0 0 8px #ffdb8c; }
+    .screw { color: #f4bd83; font-size: 12px; line-height: 10px; }
+    .lever-mount { position: absolute; right: -18px; top: 131px; width: 20px; height: 48px; border-radius: 0 7px 7px 0; background: linear-gradient(90deg, #96774f, #d7ba83, #ad8c5f); border: 2px solid #8c6b48; z-index: -1; }
+    .lever { position: absolute; right: -64px; top: 30px; width: 66px; height: 178px; background: transparent; border: 0; padding: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+    .lever:active { cursor: grabbing; }
+    .lever::before { content: ''; position: absolute; inset: -10px -4px -6px; }
+    .lever[aria-disabled="true"] { cursor: wait; }
+    .lever-arm { position: absolute; width: 12px; height: 111px; bottom: 23px; left: 24px; border-radius: 8px; background: linear-gradient(90deg, #947750, #e5cf9f 45%, #aa8b5c); border: 1px solid #947349; transform-origin: center bottom; transform: rotate(12deg); transition: transform .24s ease; }
+    .lever-knob { position: absolute; width: 43px; height: 43px; left: -16px; top: -20px; border-radius: 50%; background: radial-gradient(circle at 33% 27%, #e9846b, #b33b37 52%, #832d2d 90%); border: 2px solid #8f302e; box-shadow: inset 1px 2px 2px #f5aa8855, 1px 4px 5px #5b372321; }
+    .lever-pivot { position: absolute; bottom: 12px; left: 14px; width: 32px; height: 32px; background: radial-gradient(circle, #b18a59 25%, #ddc18d 29%, #b18a59 70%); border: 2px solid #977247; border-radius: 50%; }
+    .lever.pulled .lever-arm { transform: rotate(155deg) scaleY(.76); }
+    .lever.dragging .lever-arm { transition: none; }
+    .festive-text { color: var(--red); font-family: Georgia, serif; font-weight: bold; font-style: italic; text-shadow: 0 1px 0 #fff8e8; }
+    .festive-text::before { content: '✧'; display: block; margin-bottom: 6px; color: var(--gold); font-size: 16px; line-height: 1; }
+    .festive-text::after { content: ''; display: block; width: 42px; height: 3px; margin: 8px auto 0; border-radius: 2px; background: repeating-linear-gradient(135deg, var(--red) 0 4px, #fff8e8 4px 8px, #365746 8px 12px, #fff8e8 12px 16px); }
+    .lever-hint { position: absolute; top: calc(100% + 56px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 16px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .machine-feet { display: flex; justify-content: space-between; padding: 0 43px; height: 18px; }
+    .machine-feet span { background: #374b3d; width: 42px; height: 18px; border-radius: 0 0 5px 5px; }
+    .decoration { position: absolute; pointer-events: none; z-index: -1; }
+    .decoration { transition: transform .3s ease-out; }
+    .ornaments { transform-origin: 50% 0; }
+    .branch { transform-origin: 100% 0; }
+    .tree, .snowman { transform-origin: 50% 94%; }
+    .music-dancing .decoration { transition: none; will-change: transform; }
+    .small-star { scale: var(--music-star-scale, 1); transition: scale .3s ease-out; }
+    .music-dancing .small-star { transition: none; }
+    .ornaments { width: 180px; top: 0; left: 4.5%; }
+    .branch { width: 210px; top: 0; right: 2%; }
+    .tree { width: 205px; bottom: 38px; left: 2.8%; }
+    .snowman { width: 182px; bottom: 34px; right: 3.5%; }
+    .small-star { position: absolute; color: #c0a16a; font-size: 24px; pointer-events: none; }
+    .star-one { left: -38px; top: 51px; } .star-two { right: -16px; bottom: -40px; font-size: 17px; }
+    .celebrate .small-star { animation: twinkle .7s ease-in-out 3; }
+    @keyframes twinkle { 50% { transform: rotate(45deg) scale(1.6); color: #ad3736; } }
+    @media (min-width: 1500px) { .tree { left: 8%; } .snowman { right: 8%; } }
+    @media (max-width: 900px) { .page-title { top: 105px; } .tree { width: 137px; left: -20px; bottom: 22px; } .snowman { width: 120px; right: -9px; bottom: 26px; } .ornaments { width: 125px; left: 1%; } .branch { width: 145px; right: 0; } }
+    @media (max-width: 600px), (max-width: 1000px) and (max-height: 600px) {
+      :root { --cell-height: 84px; }
+      .page { padding: calc(88px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+      .page-title { position: relative; top: auto; left: auto; transform: none; flex-shrink: 0; margin: 0 0 12px; font-size: clamp(24px, 7vw, 30px); }
+      .snow-control, .music-control, .mute-control { min-height: 48px; gap: 7px; font-size: 12px; padding: 10px; white-space: nowrap; }
+      .snow-control, .music-controls { top: calc(16px + env(safe-area-inset-top, 0px)); }
+      .snow-control { right: max(16px, env(safe-area-inset-right, 0px)); }
+      .music-controls { left: max(16px, env(safe-area-inset-left, 0px)); }
+      .mute-control { width: 48px; }
+      main { min-height: 0; padding: 28px 0 112px; }
+      .machine-scene { margin: 0 42px 0 0; width: min(520px, calc(100% - 54px)); }
+      .machine { padding: 46px 10px 17px; border-radius: 18px; }
+      .machine::before, .machine::after { top: 18px; font-size: 13px; }
+      .machine::before { left: 14px; } .machine::after { right: 14px; }
+      .reel-frame { padding: 5px; border-radius: 8px; }
+      .reels { gap: 3px; border-width: 2px; }
+      .letter { font-size: clamp(24px, 7vw, 38px); }
+      .letter.initial { font-size: 24px; }
+      .machine-bottom { margin-top: 15px; }
+      .lights { gap: 5px; } .light { width: 5px; height: 5px; }
+      .lever { right: -47px; top: 25px; width: 56px; height: 134px; }
+      .lever-hint { top: calc(100% + 42px); font-size: 12px; }
+      .lever-arm { left: 18px; height: 82px; width: 9px; }
+      .lever-knob { width: 32px; height: 32px; left: -13px; top: -14px; }
+      .lever-pivot { width: 25px; height: 25px; left: 10px; bottom: 14px; }
+      .lever-mount { top: 107px; width: 16px; height: 32px; right: -14px; }
+      .machine-feet { padding: 0 29px; }
+      .ornaments { width: 90px; left: -15px; } .branch { width: 105px; right: -15px; }
+      .tree { width: 111px; bottom: 34px; left: -14px; } .snowman { width: 96px; bottom: 35px; right: -8px; }
+      .star-one { left: -17px; top: -17px; font-size: 18px; }
+    }
+    @media (max-width: 600px) and (max-height: 650px) {
+      main { padding: 16px 0 82px; }
+      .tree { width: 85px; bottom: 16px; }
+      .snowman { width: 74px; bottom: 16px; }
+    }
+    @media (max-width: 1000px) and (max-height: 600px) and (orientation: landscape) {
+      :root { --cell-height: 64px; }
+      .page { padding-top: calc(76px + env(safe-area-inset-top, 0px)); }
+      .page-title { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); margin: 0; font-size: clamp(20px, 3vw, 24px); }
+      .page-title::before { display: none; }
+      main { padding: 12px 0 38px; }
+      .machine-scene { width: min(430px, calc(100% - 80px)); }
+      .machine { padding: 36px 12px 14px; }
+      .machine::before, .machine::after { top: 12px; }
+      .lever-hint { top: calc(100% + 24px); }
+      .tree { width: 85px; bottom: 16px; }
+      .snowman { width: 74px; bottom: 16px; }
+    }
+    @media (max-width: 380px) { .snow-caption { display: none; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #snow { display: none; } }
+  </style>
+</head>
+<body class="is-locked">
+  <dialog class="access-dialog" id="access-dialog" aria-labelledby="access-title" closedby="none">
+    <h2 class="access-title festive-text" id="access-title">Dein Wichtelpasswort</h2>
+    <form class="access-form" id="access-form">
+      <label for="participant-password">Passwort</label>
+      <input id="participant-password" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" aria-describedby="access-error" required autofocus>
+      <p class="access-error" id="access-error" role="alert"></p>
+      <button class="access-submit" type="submit">Los geht’s</button>
+    </form>
+  </dialog>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <audio id="background-music" preload="metadata"></audio>
+  <div class="music-controls" role="group" aria-label="Musik">
+  <button class="music-control" type="button" aria-label="change song – Zufälligen anderen Song abspielen">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.5" fill="currentColor"/></svg>
+    <span>change song</span>
+  </button>
+  <button class="mute-control" type="button" aria-label="Musik stummschalten" aria-pressed="false" title="Musik stummschalten">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path class="sound-waves" d="M16 8c2 2 2 6 0 8m3-11c4 4 4 10 0 14"/><path class="mute-cross" d="m17 9 5 6m0-6-5 6"/></svg>
+  </button>
+  </div>
+  <div class="sr-only" id="music-status" role="status" aria-live="polite"></div>
+    <button class="snow-control" type="button" aria-label="Schnee: mittel. Zu stark wechseln." title="Schnee wechseln: mittel → stark → MEGA">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M20 14l-4 1 1 4M7 19l1-4-4-1M17 5l-1 4 4 1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span><span class="snow-caption">Schnee: </span><span class="snow-level">mittel</span></span>
+      <span class="snow-meter" aria-hidden="true"><i class="active"></i><i></i><i></i></span>
+    </button>
+    <div class="sr-only" id="snow-status" role="status" aria-live="polite"></div>
+  <div class="page">
+    <h1 class="page-title festive-text">WIchtel dir einen!</h1>
+    <svg class="decoration ornaments" viewBox="0 0 180 240" fill="none" aria-hidden="true">
+      <path d="M51 0v91M126 0v149" stroke="#b1a280" stroke-width="1.3"/>
+      <path d="M44 88h14v10H44z" fill="#bc9657"/><circle cx="51" cy="128" r="34" fill="#aa3b36"/>
+      <path d="M21 116c19 14 40 14 60 0M20 139c20-14 42-14 62 0" stroke="#e7ba79" stroke-width="2"/>
+      <path d="m51 109 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#efd7a7"/><ellipse cx="36" cy="105" rx="5" ry="3" transform="rotate(-35 36 105)" fill="#e79573"/>
+      <path d="M120 147h12v9h-12z" fill="#bc9657"/><circle cx="126" cy="180" r="27" fill="#375d49"/>
+      <path d="M126 154c-20 17-20 36 0 53m0-53c20 17 20 36 0 53" stroke="#8ba080" stroke-width="1.5"/>
+      <path d="m94 52 3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM21 190l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#c7a76a"/>
+    </svg>
+    <svg class="decoration branch" viewBox="0 0 210 200" fill="none" aria-hidden="true">
+      <path d="M211 5C163 24 133 53 101 111M205 9c-2 46-12 80-34 111" stroke="#6a7352" stroke-width="3"/>
+      <g stroke="#47624b" stroke-width="3" stroke-linecap="round">
+        <path d="m185 20-40-7m29 15-38-1m27 10-40 1m29 11-39 5m28 8-35 10m25 5-33 14m25 2-30 17M184 21l4 30m-16-21 5 33m-15-23 1 36m-12-24-3 36m-8-23-7 35m-2-19-10 31M200 37l-18 17m16-1 12 21m-16-6-19 15m14 0 14 22m-19-7-21 12m16 0 8 24"/>
+      </g>
+      <path d="M124 87v47" stroke="#b09a70"/><path d="m124 129 5 12 14 1-11 9 3 14-11-7-12 7 3-14-10-9 14-1Z" fill="#d1ad69"/>
+      <circle cx="164" cy="58" r="5" fill="#ac3d35"/><circle cx="172" cy="65" r="5" fill="#b74a3d"/><circle cx="160" cy="69" r="5" fill="#96352f"/>
+    </svg>
+    <svg class="decoration tree" viewBox="0 0 210 285" fill="none" aria-hidden="true">
+      <ellipse cx="103" cy="265" rx="88" ry="9" fill="#e4e0d2"/>
+      <path d="M93 221h19v43H93z" fill="#8e6949"/>
+      <path d="m103 71-76 160c44 12 105 12 150 0Z" fill="#365746"/>
+      <path d="m103 45-59 133c35 10 82 10 119 0Z" fill="#466b51"/>
+      <path d="m103 24-43 103c26 9 60 9 86 0Z" fill="#577b5b"/>
+      <path d="m103 6 5 13 14 1-11 9 3 14-11-8-12 8 4-14-11-9 14-1Z" fill="#cea35d"/>
+      <path d="M76 94c13 10 30 18 57 18M60 149c24 19 53 24 85 23M44 207c29 18 68 24 111 16" stroke="#c4ad74" stroke-width="2" stroke-linecap="round"/>
+      <g fill="#bb4e3d"><circle cx="92" cy="85" r="6"/><circle cx="122" cy="146" r="7"/><circle cx="73" cy="188" r="7"/><circle cx="129" cy="218" r="6"/></g>
+      <g fill="#dec28b"><circle cx="108" cy="119" r="5"/><circle cx="91" cy="158" r="4"/><circle cx="110" cy="193" r="5"/><circle cx="55" cy="221" r="4"/></g>
+      <rect x="133" y="238" width="49" height="28" rx="2" fill="#ba5141"/><path d="M153 238v28m-22-25h53" stroke="#edc58b" stroke-width="5"/>
+      <path d="M155 239c-25-2-15-18-7-10l7 10Zm0 0c22-3 16-17 8-10l-8 10Z" stroke="#bd9759" stroke-width="3"/>
+      <rect x="27" y="246" width="36" height="21" rx="2" fill="#c6ab75"/><path d="M44 246v21" stroke="#f1deaf" stroke-width="5"/>
+    </svg>
+    <svg class="decoration snowman" viewBox="0 0 190 245" fill="none" aria-hidden="true">
+      <ellipse cx="97" cy="226" rx="79" ry="9" fill="#e4e0d2"/>
+      <path d="m52 147-33-29m8 7-1-16m-1 15-15 1m130 23 34-32m-12 12 1-20m-1 21 17-2" stroke="#8d7251" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="96" cy="179" rx="53" ry="49" fill="#fffcf3" stroke="#d9d6c6" stroke-width="1.5"/>
+      <circle cx="95" cy="105" r="36" fill="#fffcf3" stroke="#d9d6c6" stroke-width="1.5"/>
+      <path d="m61 85 4-44 51-6 12 47" fill="#344e40"/><path d="m64 66 58-7 3 16-62 7" fill="#b24a3a"/>
+      <path d="m49 87 91-11" stroke="#344e40" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="83" cy="102" r="2.7" fill="#384838"/><circle cx="107" cy="99" r="2.7" fill="#384838"/>
+      <path d="m97 107 22 8-23 3Z" fill="#cc8b45"/><path d="M80 119c5 7 14 9 22 5" stroke="#777a62" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="1 5"/>
+      <path d="M64 132c20 11 44 9 65-2l-1 16c-23 10-46 10-66-1Z" fill="#ae4338"/>
+      <path d="m113 142 7 41-16 2-5-40" fill="#ae4338"/><path d="m104 175 15-2" stroke="#e4b489" stroke-width="3"/>
+      <g fill="#5b6450"><circle cx="89" cy="163" r="3"/><circle cx="88" cy="181" r="3"/><circle cx="89" cy="199" r="3"/></g>
+      <path d="m155 47 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#c5a56d"/>
+    </svg>
+
+    <main>
+      <div class="machine-scene">
+        <span class="small-star star-one" aria-hidden="true">✧</span>
+        <span class="small-star star-two" aria-hidden="true">✦</span>
+        <div class="machine">
+          <div class="reel-frame" aria-hidden="true">
+            <div class="reels">
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+              <div class="reel"><div class="reel-track"><span class="letter initial">✦</span></div></div>
+            </div>
+          </div>
+          <div class="machine-bottom" aria-hidden="true">
+            <span class="screw">⊕</span>
+            <div class="lights"><i class="light"></i><i class="light"></i><i class="light"></i><i class="light"></i><i class="light"></i><i class="light"></i><i class="light"></i></div>
+            <span class="screw">⊕</span>
+          </div>
+        </div>
+        <div class="lever-mount" aria-hidden="true"></div>
+        <button class="lever" type="button" aria-label="Hebel ziehen und Wichtelpartner aufdecken" aria-disabled="true">
+          <span class="lever-arm"><span class="lever-knob"></span></span><span class="lever-pivot"></span>
+          <span class="lever-hint festive-text" aria-hidden="true">zieh mich</span>
+        </button>
+        <div class="machine-feet" aria-hidden="true"><span></span><span></span></div>
+      </div>
+      <div class="sr-only" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <noscript><p>Aktiviere JavaScript, damit sich die Wichtelmaschine drehen kann.</p></noscript>
+    </main>
+  </div>
+  <script>
+    // Vorläufige, feste Zuordnung: Für die endgültige Auslosung nur die partner-Werte ändern.
+    // Diese statische Zugangssperre ist kein serverseitiger Passwortschutz.
+    const participants = [
+      { name: 'Jena', password: 'banane', partner: 'Janni' },
+      { name: 'Jeni', password: 'Mango', partner: 'Jena' },
+      { name: 'Maike', password: 'Gurke', partner: 'MinhTu' },
+      { name: 'Janni', password: 'Avocado', partner: 'Kathrin' },
+      { name: 'Kathrin', password: 'Brokkoli', partner: 'Maike' },
+      { name: 'Julian', password: 'Holz', partner: 'Jeni' },
+      { name: 'Hana', password: 'Steuern', partner: 'Julian' },
+      { name: 'MinhTu', password: 'Konnichiwa', partner: 'Hana' }
+    ];
+    let activeParticipant = null;
+    const accessDialog = document.querySelector('#access-dialog');
+    const accessForm = document.querySelector('#access-form');
+    const passwordInput = document.querySelector('#participant-password');
+    const accessError = document.querySelector('#access-error');
+    accessDialog.addEventListener('cancel', event => event.preventDefault());
+    accessDialog.addEventListener('keydown', event => {
+      if (event.key === 'Escape') event.preventDefault();
+    });
+    accessDialog.addEventListener('close', () => {
+      if (!activeParticipant) accessDialog.showModal();
+    });
+    accessDialog.showModal();
+    passwordInput.addEventListener('input', () => {
+      passwordInput.removeAttribute('aria-invalid');
+      accessError.textContent = '';
+    });
+    accessForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const participant = participants.find(entry => entry.password === passwordInput.value.trim());
+      if (!participant) {
+        passwordInput.setAttribute('aria-invalid', 'true');
+        accessError.textContent = 'Das Passwort stimmt nicht. Versuch es noch einmal.';
+        passwordInput.focus();
+        passwordInput.select();
+        return;
+      }
+      activeParticipant = participant;
+      passwordInput.value = '';
+      accessError.textContent = '';
+      passwordInput.removeAttribute('aria-invalid');
+      document.body.classList.remove('is-locked');
+      accessDialog.close();
+      lever.setAttribute('aria-disabled', 'false');
+      lever.focus({ preventScroll: true });
+      if (music.paused) void playMusic();
+    });
+
+    const songs = ['music/beat.mp3', 'music/money.mp3', 'music/santa.mp3'];
+    const music = document.querySelector('#background-music');
+    const musicControl = document.querySelector('.music-control');
+    const muteControl = document.querySelector('.mute-control');
+    const musicStatus = document.querySelector('#music-status');
+    let currentSong = 'music/money.mp3';
+    let playAttempt = 0;
+    let waitingForMusicGesture = true;
+    music.volume = .22;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const dancingTree = document.querySelector('.tree');
+    const dancingSnowman = document.querySelector('.snowman');
+    const dancingOrnaments = document.querySelector('.ornaments');
+    const dancingBranch = document.querySelector('.branch');
+    const dancingStars = [...document.querySelectorAll('.small-star')];
+    let musicContext;
+    let musicSource;
+    let musicAnalyser;
+    let frequencyData;
+    let waveformData;
+    let danceFrame = null;
+    let lastDanceTime = 0;
+    let bassAverage = 0;
+    let danceEnergy = 0;
+    let pulseEnvelope = 0;
+    let dancePulse = 0;
+
+    function resetMusicDance() {
+      cancelAnimationFrame(danceFrame);
+      danceFrame = null;
+      lastDanceTime = 0;
+      bassAverage = danceEnergy = pulseEnvelope = dancePulse = 0;
+      document.body.classList.remove('music-dancing');
+      for (const decoration of [dancingTree, dancingSnowman, dancingOrnaments, dancingBranch]) {
+        decoration.style.removeProperty('transform');
+      }
+      dancingStars.forEach(star => star.style.removeProperty('--music-star-scale'));
+    }
+
+    function updateMusicDance() {
+      const canDance = musicAnalyser && musicContext.state === 'running' && !music.paused &&
+        !music.ended && !music.muted && music.volume > 0 && music.readyState >= 3 &&
+        !document.hidden && !reducedMotion.matches;
+      if (!canDance) { resetMusicDance(); return; }
+      if (danceFrame === null) {
+        document.body.classList.add('music-dancing');
+        danceFrame = requestAnimationFrame(drawMusicDance);
+      }
+    }
+
+    function drawMusicDance(time) {
+      danceFrame = requestAnimationFrame(drawMusicDance);
+      const delta = Math.min((time - (lastDanceTime || time)) / 1000, .05);
+      lastDanceTime = time;
+      musicAnalyser.getByteFrequencyData(frequencyData);
+      musicAnalyser.getFloatTimeDomainData(waveformData);
+      const binWidth = musicContext.sampleRate / musicAnalyser.fftSize;
+      const firstBin = Math.max(1, Math.floor(45 / binWidth));
+      const lastBin = Math.ceil(240 / binWidth);
+      let bass = 0;
+      for (let i = firstBin; i <= lastBin; i++) bass += frequencyData[i] / 255;
+      bass /= lastBin - firstBin + 1;
+      let power = 0;
+      for (const sample of waveformData) power += sample * sample;
+      const loudness = Math.min(1, Math.sqrt(power / waveformData.length) * 8);
+      const energy = Math.min(1, Math.max(0, (bass - .2) / .8) * .65 + loudness * .35);
+      const pulse = Math.min(1, Math.max(0, bass - bassAverage) * 5);
+      bassAverage += (bass - bassAverage) * (1 - Math.exp(-delta * 3));
+      danceEnergy += (energy - danceEnergy) * (1 - Math.exp(-delta * 5));
+      // Smooth both the beat impulse and its motion so bass peaks cannot snap the artwork.
+      const pulseResponse = pulse > pulseEnvelope ? 12 : 5;
+      pulseEnvelope += (pulse - pulseEnvelope) * (1 - Math.exp(-delta * pulseResponse));
+      dancePulse += (pulseEnvelope - dancePulse) * (1 - Math.exp(-delta * 10));
+      const sway = Math.sin(time / 600) * danceEnergy;
+      dancingTree.style.transform = `rotate(${sway * 2.3}deg) scaleY(${1 + dancePulse * .018})`;
+      dancingSnowman.style.transform = `translateY(${-dancePulse * 8}px) rotate(${-sway * 3.2}deg)`;
+      dancingOrnaments.style.transform = `rotate(${Math.sin(time / 850) * danceEnergy * 2.8}deg)`;
+      dancingBranch.style.transform = `rotate(${-sway * 1.2}deg)`;
+      dancingStars.forEach((star, index) => {
+        star.style.setProperty('--music-star-scale', 1 + dancePulse * .24 + danceEnergy * (index ? .08 : .12));
+      });
+    }
+
+    function connectMusicAnalysis() {
+      if (musicContext.state !== 'running') return;
+      if (!musicSource) {
+        musicAnalyser = musicContext.createAnalyser();
+        musicAnalyser.fftSize = 1024;
+        musicAnalyser.smoothingTimeConstant = .75;
+        frequencyData = new Uint8Array(musicAnalyser.frequencyBinCount);
+        waveformData = new Float32Array(musicAnalyser.fftSize);
+        musicSource = musicContext.createMediaElementSource(music);
+        musicSource.connect(musicContext.destination);
+        musicSource.connect(musicAnalyser);
+      }
+      updateMusicDance();
+    }
+
+    function prepareMusicDance() {
+      // File URLs have opaque origins; leave native audio intact in that preview mode.
+      if (location.protocol === 'file:' || reducedMotion.matches) return;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      try {
+        if (!musicContext) {
+          musicContext = new AudioContextClass();
+          musicContext.addEventListener('statechange', () => {
+            if (musicContext.state === 'running') connectMusicAnalysis();
+            else updateMusicDance();
+          });
+        }
+        if (musicContext.state === 'running') connectMusicAnalysis();
+        else void musicContext.resume().then(connectMusicAnalysis).catch(() => {});
+      } catch {
+        resetMusicDance();
+      }
+    }
+
+    document.addEventListener('pointerup', prepareMusicDance, { passive: true });
+    document.addEventListener('keydown', prepareMusicDance);
+    document.addEventListener('visibilitychange', updateMusicDance);
+    reducedMotion.addEventListener('change', () => { prepareMusicDance(); updateMusicDance(); });
+    music.addEventListener('playing', prepareMusicDance);
+    for (const event of ['playing', 'pause', 'ended', 'emptied', 'waiting', 'volumechange']) {
+      music.addEventListener(event, updateMusicDance);
+    }
+
+    async function playMusic() {
+      const attempt = ++playAttempt;
+      prepareMusicDance();
+      try {
+        await music.play();
+        if (attempt !== playAttempt) return;
+        waitingForMusicGesture = false;
+        musicControl.title = `Aktuell: ${currentSong.split('/').pop()} – anderen Song abspielen`;
+        musicStatus.textContent = `Musik läuft: ${currentSong.split('/').pop()}.`;
+        removeMusicGestureListeners();
+      } catch (error) {
+        if (attempt !== playAttempt || error.name === 'AbortError') return;
+        if (error.name === 'NotAllowedError') {
+          waitingForMusicGesture = true;
+          musicControl.title = 'Musik beim nächsten Klick starten';
+          addMusicGestureListeners();
+        } else {
+          musicControl.title = 'Song konnte nicht geladen werden – anderen Song versuchen';
+          musicStatus.textContent = 'Song konnte nicht abgespielt werden.';
+        }
+      }
+    }
+
+    function changeSong() {
+      const otherSongs = songs.filter(song => song !== currentSong);
+      currentSong = otherSongs[Math.floor(Math.random() * otherSongs.length)];
+      music.src = currentSong;
+      return playMusic();
+    }
+
+    function startMusicOnGesture(event) {
+      if (!waitingForMusicGesture || event.target.closest?.('.music-controls')) return;
+      if (event.type === 'keydown' && (event.repeat || event.ctrlKey || event.altKey || event.metaKey)) return;
+      void playMusic();
+    }
+
+    function addMusicGestureListeners() {
+      for (const type of ['pointerup', 'click', 'keydown']) {
+        document.addEventListener(type, startMusicOnGesture, true);
+      }
+    }
+
+    function removeMusicGestureListeners() {
+      for (const type of ['pointerup', 'click', 'keydown']) {
+        document.removeEventListener(type, startMusicOnGesture, true);
+      }
+    }
+
+    musicControl.addEventListener('click', () => { void changeSong(); });
+    muteControl.addEventListener('click', () => {
+      music.muted = !music.muted;
+      muteControl.setAttribute('aria-pressed', String(music.muted));
+      muteControl.title = music.muted ? 'Musik einschalten' : 'Musik stummschalten';
+      musicStatus.textContent = music.muted ? 'Musik stummgeschaltet.' : 'Musik eingeschaltet.';
+      if (!music.muted && music.paused) void playMusic();
+    });
+    music.addEventListener('ended', () => { void changeSong(); });
+    addMusicGestureListeners();
+    music.src = currentSong;
+    void playMusic();
+
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const lever = document.querySelector('.lever');
+    const arm = document.querySelector('.lever-arm');
+    const tracks = [...document.querySelectorAll('.reel-track')];
+    const lights = [...document.querySelectorAll('.light')];
+    const scene = document.querySelector('.machine-scene');
+    const status = document.querySelector('#status');
+    let spinning = false;
+    let dragStart = null;
+    let dragDistance = 0;
+    let suppressClick = false;
+
+    function letter(text, height) {
+      const element = document.createElement('span');
+      element.className = 'letter';
+      element.textContent = text;
+      if (height) element.style.height = `${height}px`;
+      return element;
+    }
+
+    async function spin() {
+      if (spinning || !activeParticipant) return;
+      spinning = true;
+      const partner = activeParticipant.partner;
+      lever.setAttribute('aria-disabled', 'true');
+      scene.classList.remove('celebrate');
+      lights.forEach(light => light.classList.remove('on'));
+      status.textContent = 'Die Walzen drehen sich.';
+      lever.classList.add('pulled');
+      window.setTimeout(() => lever.classList.remove('pulled'), 450);
+
+      await Promise.all(tracks.map(async (track, index) => {
+        const target = (partner[index] ?? '').toUpperCase();
+        const height = track.parentElement.clientHeight;
+        const count = reducedMotion.matches ? 1 : 30 + index * 7;
+        const previous = track.lastElementChild.textContent;
+        const strip = document.createDocumentFragment();
+        strip.append(letter(previous, height));
+        for (let i = 1; i < count; i++) {
+          strip.append(letter(alphabet[Math.floor(Math.random() * alphabet.length)], height));
+        }
+        strip.append(letter(target, height));
+        track.replaceChildren(strip);
+        const animation = track.animate([
+          { transform: 'translateY(0)' },
+          { transform: `translateY(-${count * height}px)` }
+        ], {
+          duration: reducedMotion.matches ? 100 + index * 65 : 1900 + index * 430,
+          easing: 'cubic-bezier(.12, .52, .15, 1)',
+          fill: 'forwards'
+        });
+        await animation.finished;
+        track.replaceChildren(letter(target));
+        animation.cancel();
+        lights[index].classList.add('on');
+      }));
+
+      status.textContent = `Dein Wichtelpartner: ${partner}.`;
+      scene.classList.add('celebrate');
+      lever.setAttribute('aria-disabled', 'false');
+      spinning = false;
+    }
+
+    lever.addEventListener('pointerdown', event => {
+      if (spinning || !event.isPrimary || event.button !== 0) return;
+      dragStart = event.clientY;
+      dragDistance = 0;
+      suppressClick = false;
+      lever.setPointerCapture(event.pointerId);
+      lever.classList.add('dragging');
+    });
+    lever.addEventListener('pointermove', event => {
+      if (dragStart === null) return;
+      dragDistance = Math.max(0, event.clientY - dragStart);
+      const progress = Math.min(dragDistance / 90, 1);
+      arm.style.transform = `rotate(${12 + progress * 143}deg) scaleY(${1 - progress * .24})`;
+    });
+    function releaseLever(event, cancelled = false) {
+      if (dragStart === null) return;
+      const pulled = dragDistance > 22;
+      const moved = dragDistance > 7;
+      dragStart = null;
+      lever.classList.remove('dragging');
+      arm.style.transform = '';
+      if (lever.hasPointerCapture(event.pointerId)) lever.releasePointerCapture(event.pointerId);
+      suppressClick = moved || cancelled;
+      if (pulled && !cancelled) spin();
+    }
+    lever.addEventListener('pointerup', event => releaseLever(event));
+    lever.addEventListener('pointercancel', event => releaseLever(event, true));
+    lever.addEventListener('lostpointercapture', event => releaseLever(event, true));
+    lever.addEventListener('click', event => {
+      if (suppressClick && event.detail !== 0) { suppressClick = false; return; }
+      spin();
+    });
+    lever.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!event.repeat) spin();
+      }
+    });
+
+    // Locally drawn snow, from steady snowfall to a screen-filling blizzard.
+    const canvas = document.querySelector('#snow');
+    const context = canvas.getContext('2d');
+    const touchDevice = window.matchMedia('(pointer: coarse)');
+    const snowControl = document.querySelector('.snow-control');
+    const snowLabel = document.querySelector('.snow-level');
+    const snowStatus = document.querySelector('#snow-status');
+    const snowMeter = [...document.querySelectorAll('.snow-meter i')];
+    const snowLevels = [
+      { name: 'mittel', area: 1700, min: 210, max: 850, speed: 110, wind: 38, gust: 36, sway: 32, radius: 3.2 },
+      { name: 'stark', area: 500, min: 570, max: 2400, speed: 320, wind: 520, gust: 220, sway: 160, radius: 4, storm: true },
+      { name: 'MEGA', area: 220, min: 1800, max: 6000, speed: 550, wind: 900, gust: 460, sway: 270, radius: 7, storm: true, whiteout: true }
+    ];
+    let snowLevel = 0;
+    let flakes = [];
+    let snowFrame;
+    let lastTime = 0;
+    let width = 0;
+    let height = 0;
+    function populateSnow() {
+      const level = snowLevels[snowLevel];
+      const count = Math.max(level.min, Math.min(level.max, Math.floor(width * height / level.area)));
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * width, y: Math.random() * height,
+        depth: .45 + Math.random() * .8, size: Math.random(),
+        phase: Math.random() * Math.PI * 2, opacity: .5 + Math.random() * .4
+      }));
+    }
+    function resizeSnow() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, touchDevice.matches ? 1.5 : 2);
+      canvas.width = width * ratio;
+      canvas.height = height * ratio;
+      if (!context) return;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      populateSnow();
+    }
+    function drawSnow(time) {
+      if (touchDevice.matches && lastTime && time - lastTime < 32) {
+        snowFrame = requestAnimationFrame(drawSnow);
+        return;
+      }
+      const delta = Math.min((time - (lastTime || time)) / 1000, .05);
+      lastTime = time;
+      const level = snowLevels[snowLevel];
+      const gust = Math.sin(time / 1300) * .65 + Math.sin(time / 430) * .35;
+      const direction = level.storm ? Math.sin(time / 1900) : 1;
+      const wind = direction * level.wind + gust * level.gust;
+      context.clearRect(0, 0, width, height);
+      if (level.storm) {
+        const haze = context.createLinearGradient(0, 0, width, height * .35);
+        const veil = level.whiteout ? .48 + (gust + 1) * .1 : .05 + (gust + 1) * .035;
+        haze.addColorStop(0, `rgba(255, 255, 255, ${veil})`);
+        haze.addColorStop(.5, `rgba(255, 255, 255, ${level.whiteout ? veil * .85 : .015})`);
+        haze.addColorStop(1, `rgba(255, 255, 255, ${level.whiteout ? veil : .07})`);
+        context.fillStyle = haze;
+        context.fillRect(0, 0, width, height);
+      }
+      for (const flake of flakes) {
+        const vx = wind * flake.depth + Math.sin(time / 900 + flake.phase) * level.sway;
+        const vy = level.speed * flake.depth;
+        const radius = .9 + flake.size * level.radius;
+        flake.x += vx * delta;
+        flake.y += vy * delta;
+        if (flake.y > height + 40) { flake.y = -40; flake.x = Math.random() * width; }
+        if (flake.x > width + 40) { flake.x = -40; flake.y = Math.random() * height; }
+        if (flake.x < -40) { flake.x = width + 40; flake.y = Math.random() * height; }
+        if (level.storm) {
+          const trail = level.whiteout ? .075 : .045;
+          context.beginPath();
+          context.moveTo(flake.x - vx * trail, flake.y - vy * trail);
+          context.lineTo(flake.x, flake.y);
+          context.lineWidth = Math.max(.7, radius * (level.whiteout ? .9 : .65));
+          context.strokeStyle = `rgba(255, 255, 255, ${flake.opacity * (level.whiteout ? .7 : .45)})`;
+          context.stroke();
+        }
+        context.beginPath();
+        context.arc(flake.x, flake.y, radius, 0, Math.PI * 2);
+        context.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+        context.fill();
+      }
+      snowFrame = requestAnimationFrame(drawSnow);
+    }
+    snowControl.addEventListener('click', () => {
+      snowLevel = (snowLevel + 1) % snowLevels.length;
+      const current = snowLevels[snowLevel].name;
+      const next = snowLevels[(snowLevel + 1) % snowLevels.length].name;
+      snowLabel.textContent = current;
+      snowControl.setAttribute('aria-label', `Schnee: ${current}. Zu ${next} wechseln.`);
+      snowStatus.textContent = `Schnee: ${current}.`;
+      snowMeter.forEach((bar, index) => bar.classList.toggle('active', index <= snowLevel));
+      populateSnow();
+      updateSnow();
+    });
+    function updateSnow() {
+      cancelAnimationFrame(snowFrame);
+      lastTime = 0;
+      if (context && !reducedMotion.matches && !document.hidden) snowFrame = requestAnimationFrame(drawSnow);
+      else if (context) context.clearRect(0, 0, width, height);
+    }
+    window.addEventListener('resize', resizeSnow);
+    touchDevice.addEventListener('change', resizeSnow);
+    document.addEventListener('visibilitychange', updateSnow);
+    reducedMotion.addEventListener('change', updateSnow);
+    resizeSnow();
+    updateSnow();
+  </script>
+</body>
+</html>
