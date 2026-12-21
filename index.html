@@ -257,17 +257,17 @@
     </main>
   </div>
   <script>
-    // Vorläufige, feste Zuordnung: Für die endgültige Auslosung nur die partner-Werte ändern.
+    // Feste Auslosung unter den vereinbarten Ausschlussregeln.
     // Diese statische Zugangssperre ist kein serverseitiger Passwortschutz.
     const participants = [
-      { name: 'Jena', password: 'banane', partner: 'Janni' },
-      { name: 'Jeni', password: 'Mango', partner: 'Jena' },
-      { name: 'Maike', password: 'Gurke', partner: 'MinhTu' },
-      { name: 'Janni', password: 'Avocado', partner: 'Kathrin' },
-      { name: 'Kathrin', password: 'Brokkoli', partner: 'Maike' },
-      { name: 'Julian', password: 'Holz', partner: 'Jeni' },
-      { name: 'Hana', password: 'Steuern', partner: 'Julian' },
-      { name: 'MinhTu', password: 'Konnichiwa', partner: 'Hana' }
+      { name: 'Jena', password: 'Banane', partner: 'Hana' },
+      { name: 'Jeni', password: 'Mango', partner: 'Janni' },
+      { name: 'Maike', password: 'Gurke', partner: 'Jeni' },
+      { name: 'Janni', password: 'Avocado', partner: 'MinhTu' },
+      { name: 'Kathrin', password: 'Brokkoli', partner: 'Julian' },
+      { name: 'Julian', password: 'Holz', partner: 'Maike' },
+      { name: 'Hana', password: 'Steuern', partner: 'Kathrin' },
+      { name: 'MinhTu', password: 'Konnichiwa', partner: 'Jena' }
     ];
     let activeParticipant = null;
     const accessDialog = document.querySelector('#access-dialog');
